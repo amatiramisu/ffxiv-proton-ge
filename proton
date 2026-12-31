@@ -44,6 +44,7 @@ from random import randrange
 from pathlib import Path
 
 import protonfixes
+import desktop_monitor
 
 #To enable debug logging, copy "user_settings.sample.py" to "user_settings.py"
 #and edit it if needed.
@@ -2662,8 +2663,21 @@ class Session:
         self.check_environment("PROTON_NVIDIA_NVML", "nvml")
         self.check_environment("PROTON_NVIDIA_NVOPTIX", "nvoptix")
         self.check_environment("PROTON_HIDE_APU", "hideapu")
+        if "PROTON_ENABLE_WAYLAND" not in self.env and "PROTON_USE_WAYLAND" not in self.env:
+            self.env["PROTON_ENABLE_WAYLAND"] = "1"
         self.check_environment("PROTON_ENABLE_WAYLAND", "wayland")
         self.check_environment("PROTON_USE_WAYLAND", "wayland")
+
+        dldsr_dir = g_proton.dist_dir + "share/dldsr"
+        if "WINE_DLDSR_PATH" not in self.env:
+            if os.path.isfile(os.path.join(dldsr_dir, "weights00.bin")):
+                self.env["WINE_DLDSR_PATH"] = dldsr_dir
+            elif os.path.isdir(dldsr_dir):
+                for entry in sorted(os.listdir(dldsr_dir)):
+                    candidate = os.path.join(dldsr_dir, entry)
+                    if os.path.isfile(os.path.join(candidate, "weights00.bin")):
+                        self.env["WINE_DLDSR_PATH"] = candidate
+                        break
         self.check_environment("PROTON_PREFER_SDL", "sdlinput")
         self.check_environment("PROTON_ENABLE_WINEBTH", "winebth")
         self.check_environment("PROTON_USE_SDL", "sdlinput")
@@ -3064,6 +3078,8 @@ class Session:
             if "PROTON_WAYLAND_MONITOR" in self.env:
                 self.env["WAYLANDDRV_PRIMARY_MONITOR"] = self.env["PROTON_WAYLAND_MONITOR"]
             # Try to determine the primary monitor if not given.
+            if "WAYLANDDRV_PRIMARY_MONITOR" not in self.env:
+                desktop_monitor.setup_primary_monitor(self.env, log)
             if "WAYLANDDRV_PRIMARY_MONITOR" not in self.env:
                 primary_monitor = self.get_primary_monitor()
                 if primary_monitor:

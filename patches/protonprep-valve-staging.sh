@@ -1323,6 +1323,9 @@ apply_all_in_dir() {
     echo "WINE: -PENDING- win32u: wait for discarded frames on the presenting queue only"
     apply_patch "../patches/wine-hotfixes/pending/win32u-wait-for-discarded-frames-on-the-presenting-queue-only.patch"
 
+    echo "WINE: -FFXIV- apply FFXIV DSR and Wayland patches"
+    apply_all_in_dir "../patches/ffxiv"
+
     echo "WINE: RUN AUTOCONF TOOLS/MAKE_REQUESTS"
     autoreconf -f
     ./tools/make_requests

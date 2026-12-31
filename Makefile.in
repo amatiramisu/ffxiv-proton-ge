@@ -1841,7 +1841,7 @@ all-dist: $(DIST_TOOLMANIFEST)
 COMPAT_MANIFEST_TEMPLATE := $(SRCDIR)/compatibilitytool.vdf.template
 DIST_COMPAT_MANIFEST := $(DST_BASE)/compatibilitytool.vdf
 INTERNAL_TOOL_NAME ?= $(BUILD_NAME)-proton
-$(DIST_COMPAT_MANIFEST): $(COMPAT_MANIFEST_TEMPLATE) | $(DST_DIR)
+$(DIST_COMPAT_MANIFEST): $(COMPAT_MANIFEST_TEMPLATE) $(firstword $(MAKEFILE_LIST)) | $(DST_DIR)
 	sed -r -e 's|##BUILD_NAME##|$(BUILD_NAME)|' -e 's|##INTERNAL_TOOL_NAME##|$(INTERNAL_TOOL_NAME)|' $< > $@
 
 all-dist: $(DIST_COMPAT_MANIFEST)
@@ -1922,13 +1922,16 @@ $(UTILITIES_TARGET): $(addprefix $(SRCDIR)/,utilities.py)
 PROTON_PY_TARGET := $(addprefix $(DST_BASE)/,proton)
 $(PROTON_PY_TARGET): $(addprefix $(SRCDIR)/,proton)
 
+DESKTOP_MONITOR_PY_TARGET := $(addprefix $(DST_BASE)/,desktop_monitor.py)
+$(DESKTOP_MONITOR_PY_TARGET): $(addprefix $(SRCDIR)/,desktop_monitor.py)
+
 PROTON37_TRACKED_FILES_TARGET := $(addprefix $(DST_BASE)/,proton_3.7_tracked_files)
 $(PROTON37_TRACKED_FILES_TARGET): $(addprefix $(SRCDIR)/,proton_3.7_tracked_files)
 
 USER_SETTINGS_PY_TARGET := $(addprefix $(DST_BASE)/,user_settings.sample.py)
 $(USER_SETTINGS_PY_TARGET): $(addprefix $(SRCDIR)/,user_settings.sample.py)
 
-DIST_COPY_TARGETS := $(FILELOCK_TARGET) $(PROTON_PY_TARGET) \
+DIST_COPY_TARGETS := $(FILELOCK_TARGET) $(PROTON_PY_TARGET) $(DESKTOP_MONITOR_PY_TARGET) \
                      $(VULKAN_BINDINGS_TARGET) $(UTILITIES_TARGET) \
                      $(PROTON37_TRACKED_FILES_TARGET) $(USER_SETTINGS_PY_TARGET)
 
@@ -1944,6 +1947,21 @@ $(DIST_COPY_TARGETS): | $(DST_DIR)
 	cp -a $(SRCDIR)/$(notdir $@) $@
 
 all-dist: $(DIST_COPY_TARGETS)
+
+# Package local DL-DSR assets when present. Source builds can omit them.
+DLDSR_ASSETS ?= $(if $(wildcard $(SRC)/dldsr-assets/weights00.bin),$(SRC)/dldsr-assets)
+DLDSR_DIST_DIR := $(DST_DIR)/share/dldsr
+
+.PHONY: dldsr-assets
+dldsr-assets: | $(DST_DIR)
+	rm -rf $(DLDSR_DIST_DIR)
+ifneq ($(strip $(DLDSR_ASSETS)),)
+	test -d "$(DLDSR_ASSETS)"
+	mkdir -p $(DLDSR_DIST_DIR)
+	cp -a "$(DLDSR_ASSETS)/." $(DLDSR_DIST_DIR)/
+endif
+
+all-dist: dldsr-assets
 
 all-dist:
 	echo `date '+%s'` `GIT_DIR=$(abspath $(SRCDIR)/.git) git describe --tags` > $(DIST_VERSION)

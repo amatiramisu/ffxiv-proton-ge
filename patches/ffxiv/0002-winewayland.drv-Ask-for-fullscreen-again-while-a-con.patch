@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: amatiramisu <261696294+amatiramisu@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 01:55:29 +0100
+Subject: [PATCH 2/3] winewayland.drv: Ask for fullscreen again while a
+ configure waits.
+
+A DSR mode change can leave a borderless window maximized with a
+configure that is never acknowledged, so the game stays black. Request
+fullscreen again in that case.
+---
+ dlls/winewayland.drv/window.c | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/dlls/winewayland.drv/window.c b/dlls/winewayland.drv/window.c
+index d7f81e5f0f6..f994361df7e 100644
+--- a/dlls/winewayland.drv/window.c
++++ b/dlls/winewayland.drv/window.c
+@@ -975,6 +975,23 @@ static void wayland_surface_update_state_toplevel(struct wayland_surface *surfac
+      * with no new contents comitted or state change */
+     wayland_surface_update_toplevel_parent(surface);
+ 
++    /* A configure the window has already taken stays authoritative only while
++     * the window agrees with it. A maximized window that covers its monitor
++     * after the compositor's resize (a desktop mode change left it briefly
++     * smaller) is fullscreen for Win32, so that configure can never be
++     * acknowledged and the surface stops presenting. Ask for fullscreen. */
++    if (processing_config && surface->processing.processed &&
++        (surface->window.state & WAYLAND_SURFACE_CONFIG_STATE_FULLSCREEN) &&
++        !(surface->processing.state & WAYLAND_SURFACE_CONFIG_STATE_FULLSCREEN))
++    {
++        TRACE("hwnd=%p fullscreen again during configure state=%#x\n",
++              surface->hwnd, surface->processing.state);
++        if ((surface->processing.state & WAYLAND_SURFACE_CONFIG_STATE_MAXIMIZED) &&
++            !surface->fullscreen_requested)
++            xdg_toplevel_unset_maximized(surface->xdg_toplevel);
++        processing_config = FALSE;
++    }
++
+     /* If we are not processing a compositor requested config, use the
+      * window state to determine and update the Wayland state. */
+     if (!processing_config)
+-- 
+2.98.0
+
